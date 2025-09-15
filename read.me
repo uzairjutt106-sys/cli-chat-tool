@@ -1,0 +1,125 @@
+import socket → gives us the ability to create network connections (server/client).
+
+import threading → lets us handle multiple clients at the same time by running code in separate threads.
+
+import sys → allows us to read command-line arguments like python3 server.py 0.0.0.0 7777.
+
+import datetime → we use this to add timestamps (like [12:45:03]) to messages.
+clients_lock → a "lock" to safely manage the list of clients when multiple threads update it at the same time.
+
+clients = {} → a dictionary that maps each client’s socket connection to their username.
+def → keyword to define a function.
+
+broadcast → the function’s name. It means “send to everyone.”
+
+message → parameter: the text we want to send (like "Hello").
+
+source_sock=None → optional parameter: the sender’s socket.
+
+If provided, we skip sending the message back to this socket.
+
+Default is None (no socket to skip).with → context manager, ensures the lock is acquired and then released.
+
+clients_lock → a threading.Lock() that prevents multiple threads from editing the clients dictionary at the same time.
+
+This line means: “lock the clients list while we’re working with it.”
+to_remove → a temporary empty list.
+
+We’ll use it to collect any sockets that are broken or disconnected while sending messages.
+for → loop keyword.
+
+sock → variable name for each socket in the clients list.
+
+clients.keys() → returns all keys from the clients dictionary (which are sockets).
+
+list(...) → make a copy of the keys so the loop won’t break if the dictionary changes while iterating.
+if sock is source_sock: → check if the current socket is the sender’s socket.
+
+is → identity comparison (checks if two objects are the same).
+
+continue → skip this loop iteration → don’t send the message back to the sender.
+try: → attempt code that might fail.
+
+sock.sendall(...) → send data through the socket.
+
+sendall ensures the full message is sent.
+
+message.encode('utf-8') → convert the string message into bytes (utf-8 encoding).
+
+Sockets only send raw bytes, not plain text.
+except Exception: → if any error happens while sending (like client disconnected).
+
+to_remove.append(sock) → add that socket to the to_remove list.
+
+We don’t delete it here to avoid breaking the loop.
+for r in to_remove: → go through each socket that failed.
+
+remove_client(r) → call the remove_client function to clean up (close socket, remove from clients list, notify others that they left).
+def → keyword to define a function.
+
+remove_client → the function name.
+
+(sock): → takes one argument: sock (the socket connection for a client).
+👉 This function’s job: cleanly disconnect a client.
+with clients_lock:
+
+Acquire the lock before changing the global clients dictionary.
+
+Ensures multiple threads don’t modify clients at the same time.
+
+clients.pop(sock, None):
+
+.pop(key, default) → removes key from dictionary and returns its value.
+
+Here, key = sock (the client’s socket).
+
+If the socket doesn’t exist in dictionary, return None.
+
+uname = ...
+
+Store the username that was connected with this socket.
+
+If not found, uname will be None.
+try: → attempt to close the socket.
+
+sock.close(): → close the network connection.
+
+except Exception: → if closing fails for some reason, ignore it.
+
+pass → do nothing (skip error).
+if uname: → only continue if the socket had a username (means it was a registered client).
+
+If uname is None, nothing else happens.
+datetime.datetime.now() → get the current date and time.
+
+.strftime('%H:%M:%S') → format it into a string like 14:53:21 (hours:minutes:seconds).
+
+ts = ... → save timestamp in variable ts.broadcast(...) → send a message to all remaining clients.
+
+f"...": → f-string for formatted text.
+
+[{ts}] → insert timestamp.
+
+{uname} → insert the username.
+
+left the chat. → message to let others know they left.
+
+\n → newline, so it appears neatly.
+
+Example:
+[14:53:21] * Alice left the chat.
+print(...) → show on the server’s terminal.
+
+f"{uname} disconnected" → e.g. "Alice disconnected".
+
+This is just for the server admin to see.
+def → defines a function.
+
+handle_client → name of function.
+
+(sock, addr): → parameters:
+
+sock = the socket object for this client (used to send/receive messages).
+
+addr = a tuple (IP, Port), e.g. ('192.168.1.10', 50522).
+👉 This function is run in a thread for each client.
